@@ -1,77 +1,296 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import './style.css';
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-const percent = value => value.toFixed(2) + '%';
+const compact = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+const percent = (value) => value.toFixed(2) + '%';
+const formatCount = (value) => (value == null ? '—' : number.format(value));
+const formatRate = (value) => (value == null ? '—' : percent(value));
+const emptyDates = { start: '', end: '' };
 
-function TrendChart({ days, field, title, caption, format, formatAxis = format, showCoverage = false }) {
-  return <section className="panel">
-    <div className="panel-title">
-      <div><h2>{title}</h2><p>{caption}</p></div>
-    </div>
-    <div className="chart">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={days} margin={{ left: 0, right: 10, top: 12, bottom: 0 }}>
-          <defs>
-            <linearGradient id={`shade-${field}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#35d3b4" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="#35d3b4" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid stroke="#263344" vertical={false} />
-          <XAxis dataKey="date" tickFormatter={value => value.slice(5)}
-            stroke="#8492a5" tickLine={false} axisLine={false} />
-          <YAxis stroke="#8492a5" width={68} tickFormatter={formatAxis}
-            tickLine={false} axisLine={false} />
-          <Tooltip contentStyle={{ background: '#111c2b', border: '1px solid #304158', borderRadius: 8 }}
-            formatter={value => [format(value), title]} />
-          <Area dataKey={field} stroke="#35d3b4" strokeWidth={2.5}
-            fill={`url(#shade-${field})`} connectNulls={false} isAnimationActive={false}
-            dot={({ cx, cy, payload }) => {
-              const partial = payload.reported < payload.expected;
-              if (payload[field] == null || (days.length > 1 && !partial)) return null;
-              return <circle cx={cx} cy={cy} r={4} fill="#111c2b"
-                stroke={partial ? '#f0a94b' : '#35d3b4'} strokeWidth={2} />;
-            }} />
-        </AreaChart>
-      </ResponsiveContainer>
-    </div>
-    {showCoverage && days.filter(day => day.reported < day.expected).map(day =>
-      <p className="coverage" key={day.date}>
-        {day.date} · {day.reported} of {day.expected} services reported.
-        {' '}Missing: {day.missing_services.join(', ')}.
-      </p>
-    )}
-  </section>;
+function TrendChart({
+  days,
+  field,
+  title,
+  caption,
+  format,
+  formatAxis = format,
+  showCoverage = false,
+}) {
+  return (
+    <section className="panel">
+      <div className="panel-title">
+        <div>
+          <h2>{title}</h2>
+          <p>{caption}</p>
+        </div>
+      </div>
+      <div className="chart">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart
+            data={days}
+            margin={{ left: 0, right: 10, top: 12, bottom: 0 }}
+          >
+            <defs>
+              <linearGradient id={`shade-${field}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#35d3b4" stopOpacity={0.22} />
+                <stop offset="100%" stopColor="#35d3b4" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid stroke="#263344" vertical={false} />
+            <XAxis
+              dataKey="date"
+              tickFormatter={(value) => value.slice(5)}
+              stroke="#8492a5"
+              tickLine={false}
+              axisLine={false}
+            />
+            <YAxis
+              stroke="#8492a5"
+              width={68}
+              tickFormatter={formatAxis}
+              tickLine={false}
+              axisLine={false}
+            />
+            <Tooltip
+              contentStyle={{
+                background: '#111c2b',
+                border: '1px solid #304158',
+                borderRadius: 8,
+              }}
+              formatter={(value) => [format(value), title]}
+            />
+            <Area
+              dataKey={field}
+              stroke="#35d3b4"
+              strokeWidth={2.5}
+              fill={`url(#shade-${field})`}
+              connectNulls={false}
+              isAnimationActive={false}
+              dot={({ cx, cy, payload }) => {
+                const partial = payload.reported < payload.expected;
+                if (payload[field] == null || (days.length > 1 && !partial))
+                  return null;
+                return (
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={4}
+                    fill="#111c2b"
+                    stroke={partial ? '#f0a94b' : '#35d3b4'}
+                    strokeWidth={2}
+                  />
+                );
+              }}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+      {showCoverage &&
+        days
+          .filter((day) => day.reported < day.expected)
+          .map((day) => (
+            <p className="coverage" key={day.date}>
+              {day.date} · {day.reported} of {day.expected} services reported.{' '}
+              Missing: {day.missing_services.join(', ')}.
+            </p>
+          ))}
+    </section>
+  );
 }
 
 function RegressionNotice({ regression, onInspect }) {
-  return <section className="insight regression">
-    <div>
-      <h2>Investigate {regression.service}</h2>
-      <p>{regression.date} compared with the prior seven days ({regression.baseline_start} through {regression.baseline_end})</p>
-      <dl>
-        <div><dt>Error rate</dt><dd>{percent(regression.error_rate)} <span>vs {percent(regression.baseline_error_rate)}</span></dd></div>
-        <div><dt>p95 latency</dt><dd>{number.format(regression.p95_ms)} ms <span>vs {number.format(regression.baseline_p95_ms)} ms daily avg</span></dd></div>
-        <div><dt>Requests</dt><dd>{number.format(regression.requests)} <span>vs {number.format(regression.baseline_daily_requests)}/day</span></dd></div>
-      </dl>
-      <p>About {number.format(regression.excess_errors)} more errors than expected at the prior error rate for the same request volume.</p>
-    </div>
-    {onInspect && <button type="button" onClick={onInspect}>View service trends</button>}
-  </section>;
+  return (
+    <section className="insight regression">
+      <div>
+        <h2>Investigate {regression.service}</h2>
+        <p>
+          {regression.date} compared with the prior seven days (
+          {regression.baseline_start} through {regression.baseline_end})
+        </p>
+        <dl>
+          <div>
+            <dt>Error rate</dt>
+            <dd>
+              {percent(regression.error_rate)}{' '}
+              <span>vs {percent(regression.baseline_error_rate)}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>p95 latency</dt>
+            <dd>
+              {number.format(regression.p95_ms)} ms{' '}
+              <span>
+                vs {number.format(regression.baseline_p95_ms)} ms daily avg
+              </span>
+            </dd>
+          </div>
+          <div>
+            <dt>Requests</dt>
+            <dd>
+              {number.format(regression.requests)}{' '}
+              <span>
+                vs {number.format(regression.baseline_daily_requests)}/day
+              </span>
+            </dd>
+          </div>
+        </dl>
+        <p>
+          About {number.format(regression.excess_errors)} more errors than
+          expected at the prior error rate for the same request volume.
+        </p>
+      </div>
+      {onInspect && (
+        <button type="button" onClick={onInspect}>
+          View service trends
+        </button>
+      )}
+    </section>
+  );
+}
+
+function DateFilter({ firstDay, lastDay, onApply }) {
+  // Keep edits local until Apply so adjusting both dates sends one request.
+  const [dates, setDates] = useState(emptyDates);
+  const invalidRange = Boolean(
+    dates.start && dates.end && dates.start > dates.end,
+  );
+
+  return (
+    <form
+      className="date-filter"
+      aria-label="Date range"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!invalidRange) onApply(dates);
+      }}
+    >
+      <label>
+        Start date{' '}
+        <input
+          type="date"
+          min={firstDay}
+          max={lastDay}
+          value={dates.start}
+          onChange={(event) =>
+            setDates({ ...dates, start: event.target.value })
+          }
+        />
+      </label>
+      <label>
+        End date{' '}
+        <input
+          type="date"
+          min={firstDay}
+          max={lastDay}
+          value={dates.end}
+          onChange={(event) => setDates({ ...dates, end: event.target.value })}
+        />
+      </label>
+      <button type="submit" disabled={Boolean(invalidRange)}>
+        Apply dates
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setDates(emptyDates);
+          onApply(emptyDates);
+        }}
+      >
+        Reset dates
+      </button>
+      {invalidRange && (
+        <p role="alert">End date must be on or after start date.</p>
+      )}
+    </form>
+  );
+}
+
+function ServiceTable({ rows, summaryPeriod, totalErrors, onSelect }) {
+  return (
+    <section className="panel table-panel">
+      <div className="panel-title">
+        <div>
+          <h2>Service breakdown</h2>
+          <p>Sorted by errors {summaryPeriod}</p>
+        </div>
+        <span className="table-note">
+          {rows.length} {rows.length === 1 ? 'service' : 'services'}
+        </span>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Service</th>
+              <th scope="col">Requests</th>
+              <th scope="col">Errors</th>
+              <th scope="col">Error rate</th>
+              <th scope="col">Share of errors</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const share =
+                row.errors != null && totalErrors
+                  ? (row.errors / totalErrors) * 100
+                  : null;
+              return (
+                <tr key={row.service}>
+                  <td>
+                    <button
+                      type="button"
+                      className="service-link"
+                      onClick={() => onSelect(row.service)}
+                    >
+                      <span className="dot"></span>
+                      {row.service}
+                    </button>
+                  </td>
+                  <td>{formatCount(row.requests)}</td>
+                  <td>{formatCount(row.errors)}</td>
+                  <td>{formatRate(row.error_rate)}</td>
+                  <td>
+                    {share == null ? (
+                      '—'
+                    ) : (
+                      <div className="share">
+                        <span>
+                          <i style={{ width: `${share}%` }}></i>
+                        </span>
+                        {share.toFixed(1)}%
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 
 function App() {
   const [service, setService] = useState('all');
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
-  const [dates, setDates] = useState({ start: '', end: '' });
-  const [range, setRange] = useState({ start: '', end: '' });
+  const [range, setRange] = useState(emptyDates);
   const [loading, setLoading] = useState(true);
-  const invalidRange = dates.start && dates.end && dates.start > dates.end;
   useEffect(() => {
     const controller = new AbortController();
     setError(false);
@@ -80,65 +299,153 @@ function App() {
     if (range.start) params.set('start_date', range.start);
     if (range.end) params.set('end_date', range.end);
     fetch(`/api/dashboard?${params}`, { signal: controller.signal })
-      .then(response => {
+      .then((response) => {
         if (!response.ok) throw new Error('Dashboard request failed');
         return response.json();
       })
       .then(setData)
-      .catch(error => { if (error.name !== 'AbortError') setError(true); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+      .catch((error) => {
+        if (error.name !== 'AbortError') setError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    // Discard an older response if the user changes filters mid-request.
     return () => controller.abort();
   }, [service, range]);
-  if (!data) return <main role="status">{error ? 'Could not load dashboard data. Reload the page to retry.' : 'Loading service telemetry…'}</main>;
+  if (!data)
+    return (
+      <main role="status">
+        {error
+          ? 'Could not load dashboard data. Reload the page to retry.'
+          : 'Loading service telemetry…'}
+      </main>
+    );
   const summary = data.summary;
-  const summaryPeriod = data.summary_start === data.summary_end
-    ? `on ${data.summary_end}`
-    : `from ${data.summary_start} through ${data.summary_end}`;
+  const summaryPeriod =
+    data.summary_start === data.summary_end
+      ? `on ${data.summary_end}`
+      : `from ${data.summary_start} through ${data.summary_end}`;
   const leadingService = data.breakdown[0];
-  const totalErrors = summary.errors || 1;
+  const totalErrors = summary.errors;
   const metricCards = [
-    ['Requests', summary.requests?.toLocaleString() ?? '—', 'Across reported services'],
-    ['Errors', summary.errors?.toLocaleString() ?? '—', 'Across reported services'],
-    ['Error rate', summary.error_rate == null ? '—' : summary.error_rate.toFixed(2) + '%', 'Errors ÷ requests'],
+    ['Requests', formatCount(summary.requests), 'Across reported services'],
+    ['Errors', formatCount(summary.errors), 'Across reported services'],
+    ['Error rate', formatRate(summary.error_rate), 'Errors ÷ requests'],
   ];
-  return <main>
-    <header><div><div className="eyebrow">OPERATIONS / SERVICE HEALTH</div><h1>Service overview</h1><p>Data available {data.available_start} through {data.available_end}</p></div><label>Service <select value={service} onChange={e => setService(e.target.value)}><option value="all">All services</option>{data.services.map(s => <option key={s}>{s}</option>)}</select></label></header>
-    <form className="date-filter" aria-label="Date range" onSubmit={event => {
-      event.preventDefault();
-      if (!invalidRange) setRange({ ...dates });
-    }}>
-      <label>Start date <input type="date" min={data.available_start} max={data.available_end}
-        value={dates.start} onChange={event => setDates({ ...dates, start: event.target.value })} /></label>
-      <label>End date <input type="date" min={data.available_start} max={data.available_end}
-        value={dates.end} onChange={event => setDates({ ...dates, end: event.target.value })} /></label>
-      <button type="submit" disabled={Boolean(invalidRange)}>Apply dates</button>
-      <button type="button" onClick={() => {
-        setDates({ start: '', end: '' });
-        setRange({ start: '', end: '' });
-      }}>Reset dates</button>
-      {invalidRange && <p role="alert">End date must be on or after start date.</p>}
-    </form>
-    {error ? <p role="alert">Could not load these results. Try applying the filters again.</p>
-      : loading ? <p role="status">Loading results…</p> : <>
-    {data.regression && <RegressionNotice regression={data.regression}
-      onInspect={data.selected === 'all' ? () => setService(data.regression.service) : null} />}
-    <p className="summary-period">Summary {summaryPeriod}</p>
-    <section className="cards">{metricCards.map(([label, value, caption]) => <article className="card" key={label}><div className="muted">{label}</div><strong>{value}</strong><small>{caption}</small></article>)}</section>
-    {!data.regression && data.selected === 'all' && leadingService?.errors > 0 && <section className="insight"><div className="signal">!</div><div><b>{leadingService.service} had the most errors</b><p>{leadingService.errors.toLocaleString()} of {summary.errors?.toLocaleString() ?? '—'} errors ({(leadingService.errors / totalErrors * 100).toFixed(1)}%) {summaryPeriod}.</p></div><button onClick={() => setService(leadingService.service)}>Inspect {leadingService.service} <span>↗</span></button></section>}
-    <TrendChart days={data.trend} field="error_rate" title="Error rate"
-      caption="Daily errors as a share of requests" format={percent} showCoverage />
-    {data.selected !== 'all' && <div className="service-trends">
-      <TrendChart days={data.trend} field="p95_ms" title="Daily p95 latency"
-        caption="95th percentile of request latency as reported for each day"
-        format={value => `${number.format(value)} ms`} />
-      <TrendChart days={data.trend} field="requests" title="Requests"
-        caption="Daily request volume" format={value => number.format(value)}
-        formatAxis={value => compact.format(value)} />
-    </div>}
-    <section className="panel table-panel"><div className="panel-title"><div><h2>Service breakdown</h2><p>Sorted by errors {summaryPeriod}</p></div><span className="table-note">{data.breakdown.length} services</span></div><div className="table-wrap"><table><thead><tr><th>Service</th><th>Requests</th><th>Errors</th><th>Error rate</th><th>Share of errors</th></tr></thead><tbody>{data.breakdown.map(row => <tr key={row.service}><td><button type="button" className="service-link" onClick={() => setService(row.service)}><span className="dot"></span>{row.service}</button></td><td>{row.requests?.toLocaleString() ?? '—'}</td><td>{row.errors?.toLocaleString() ?? '—'}</td><td>{row.error_rate == null ? '—' : row.error_rate.toFixed(2) + '%'}</td><td>{row.errors == null || !summary.errors ? '—' : <div className="share"><span><i style={{width: `${row.errors / totalErrors * 100}%`}}></i></span>{(row.errors / totalErrors * 100).toFixed(1)}%</div>}</td></tr>)}</tbody></table></div></section>
-    <footer>Source: 30-day service usage sample <span>·</span> Select a service name to filter</footer>
-    </>}
-  </main>;
+  return (
+    <main>
+      <header>
+        <div>
+          <div className="eyebrow">OPERATIONS / SERVICE HEALTH</div>
+          <h1>Service overview</h1>
+          <p>
+            Data available {data.available_start} through {data.available_end}
+          </p>
+        </div>
+        <label>
+          Service{' '}
+          <select value={service} onChange={(e) => setService(e.target.value)}>
+            <option value="all">All services</option>
+            {data.services.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+      </header>
+      <DateFilter
+        firstDay={data.available_start}
+        lastDay={data.available_end}
+        onApply={(dates) => setRange({ ...dates })}
+      />
+      {error ? (
+        <p role="alert">
+          Could not load these results. Try applying the filters again.
+        </p>
+      ) : loading ? (
+        <p role="status">Loading results…</p>
+      ) : (
+        <>
+          {data.regression && (
+            <RegressionNotice
+              regression={data.regression}
+              onInspect={
+                data.selected === 'all'
+                  ? () => setService(data.regression.service)
+                  : null
+              }
+            />
+          )}
+          <p className="summary-period">Summary {summaryPeriod}</p>
+          <section className="cards">
+            {metricCards.map(([label, value, caption]) => (
+              <article className="card" key={label}>
+                <div className="muted">{label}</div>
+                <strong>{value}</strong>
+                <small>{caption}</small>
+              </article>
+            ))}
+          </section>
+          {!data.regression &&
+            data.selected === 'all' &&
+            leadingService?.errors > 0 && (
+              <section className="insight">
+                <div className="signal">!</div>
+                <div>
+                  <b>{leadingService.service} had the most errors</b>
+                  <p>
+                    {leadingService.errors.toLocaleString()} of{' '}
+                    {formatCount(summary.errors)} errors (
+                    {((leadingService.errors / totalErrors) * 100).toFixed(1)}%){' '}
+                    {summaryPeriod}.
+                  </p>
+                </div>
+                <button onClick={() => setService(leadingService.service)}>
+                  Inspect {leadingService.service} <span>↗</span>
+                </button>
+              </section>
+            )}
+          <TrendChart
+            days={data.trend}
+            field="error_rate"
+            title="Error rate"
+            caption="Daily errors as a share of requests"
+            format={percent}
+            showCoverage
+          />
+          {data.selected !== 'all' && (
+            <div className="service-trends">
+              <TrendChart
+                days={data.trend}
+                field="p95_ms"
+                title="Daily p95 latency"
+                caption="95th percentile of request latency as reported for each day"
+                format={(value) => `${number.format(value)} ms`}
+              />
+              <TrendChart
+                days={data.trend}
+                field="requests"
+                title="Requests"
+                caption="Daily request volume"
+                format={(value) => number.format(value)}
+                formatAxis={(value) => compact.format(value)}
+              />
+            </div>
+          )}
+          <ServiceTable
+            rows={data.breakdown}
+            summaryPeriod={summaryPeriod}
+            totalErrors={totalErrors}
+            onSelect={setService}
+          />
+          <footer>
+            Source: 30-day service usage sample <span>·</span> Select a service
+            name to filter
+          </footer>
+        </>
+      )}
+    </main>
+  );
 }
 
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('root')).render(<App />);
