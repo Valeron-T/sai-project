@@ -1,0 +1,7 @@
+.git
+work
+outputs
+**/node_modules
+**/__pycache__
+frontend/dist
+.pytest_cache
