@@ -85,3 +85,28 @@ def test_http_rejects_invalid_filters():
         assert client.get("/api/dashboard", params={"service": "unknown"}).status_code == 404
         assert client.get("/api/dashboard", params={"start_date": "tomorrow"}).status_code == 422
 
+
+
+def test_cards_rank_independently_and_respect_service_and_date():
+    cards = dashboard()["comparisons"]
+    assert cards["errors"]["service"] == cards["latency"]["service"] == "search"
+    assert round(cards["errors"]["delta"]) == 3513
+    assert round(cards["latency"]["delta"]) == 47
+    missing_latency = dashboard("auth-api", end_date=date(2026, 10, 15))["comparisons"]
+    assert missing_latency["errors"]["service"] == "auth-api"
+    assert missing_latency["latency"] is None
+    early = dashboard(end_date=date(2026, 10, 7))["comparisons"]
+    assert early["errors"] is None and early["latency"] is None
+
+
+def test_reliability_count_distinguishes_healthy_and_missing_baselines():
+    def reliability(service="all", end=None):
+        return dashboard(service, end_date=end)["comparisons"]["reliability"]
+
+    assert reliability() == {"affected": ["search"], "assessed": 8, "total": 8}
+    assert reliability("ledger") == {"affected": [], "assessed": 1, "total": 1}
+    assert reliability("auth-api", date(2026, 10, 15)) == {
+        "affected": [], "assessed": 0, "total": 1,
+    }
+    partial = reliability(end=date(2026, 10, 19))
+    assert 0 < partial["assessed"] < partial["total"]
