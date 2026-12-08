@@ -45,3 +45,24 @@ def test_date_range_keeps_missing_day_and_rejects_reversed_dates():
         dashboard(start_date=day, end_date=date(2026, 10, 18))
     assert exc.value.status_code == 422
 
+
+def test_search_regression_compares_end_date_with_seven_previous_days():
+    result = dashboard(end_date=date(2026, 10, 30), start_date=date(2026, 10, 30))
+    regression = result["regression"]
+    assert regression["service"] == "search"
+    assert regression["baseline_start"] == date(2026, 10, 23)
+    assert regression["baseline_end"] == date(2026, 10, 29)
+    assert regression["baseline_error_rate"] == pytest.approx(2.3146)
+    assert regression["baseline_p95_ms"] == pytest.approx(945.7143)
+    assert regression["p95_ms"] == 1389
+    assert regression["excess_errors"] == 3513
+
+
+def test_missing_latency_is_a_gap_and_prevents_regression_comparison():
+    result = dashboard("auth-api", end_date=date(2026, 10, 15))
+    assert result["trend"][-1]["requests"] == 179434
+    assert result["trend"][-1]["p95_ms"] is None
+    assert result["regression"] is None
+
+    assert dashboard("search", end_date=date(2026, 10, 7))["regression"] is None
+

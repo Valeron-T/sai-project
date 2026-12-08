@@ -19,6 +19,14 @@ The default view shows latest-day totals and the full trend. Apply a start date,
 - The trend shows each day's weighted error rate. Missing service reports remain visible as incomplete coverage. A service with no row has no point rather than a fabricated zero.
 - The service table sorts by latest-day error count and gives each service's share of the latest fleet errors.
 
+## Regression finding
+
+The dashboard compares the selected end date with the seven preceding calendar days, which can start before the selected chart range. It flags a service when its error rate is at least 1.5 times the baseline and up at least 0.5 percentage points, and its p95 is at least 40% above the baseline. The finding requires a single report with requests and p95 for each of the eight days. These thresholds are heuristics for this sample.
+
+The baseline error rate is total errors divided by total requests over the previous seven days. Baseline latency is the arithmetic mean of the seven reported daily p95 values. Estimated excess errors subtract the errors expected at the previous error rate for the same observed volume. If several services qualify, the dashboard shows the one with the most estimated excess errors.
+
+Selecting a service shows daily p95 latency and request volume alongside the error-rate trend. Missing latency readings leave gaps. The comparison includes weekdays and weekends, so day-of-week effects can influence the result.
+
 ## Data cleanup
 
 - An exact duplicate for payments-api on October 12 is counted once.
