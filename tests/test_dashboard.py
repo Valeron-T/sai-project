@@ -2,8 +2,9 @@ from datetime import date
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 
-from backend.main import dashboard
+from backend.main import app, dashboard
 
 
 def test_duplicate_is_removed_and_latest_totals_are_stable():
@@ -65,4 +66,22 @@ def test_missing_latency_is_a_gap_and_prevents_regression_comparison():
     assert result["regression"] is None
 
     assert dashboard("search", end_date=date(2026, 10, 7))["regression"] is None
+
+
+def test_http_health_and_security_headers():
+    with TestClient(app) as client:
+        health = client.get("/healthz")
+        assert health.status_code == 200
+        assert health.json() == {"status": "ok"}
+        assert health.headers["x-content-type-options"] == "nosniff"
+        assert health.headers["x-frame-options"] == "DENY"
+        assert health.headers["referrer-policy"] == "no-referrer"
+        assert "frame-ancestors 'none'" in client.get("/").headers["content-security-policy"]
+
+
+def test_http_rejects_invalid_filters():
+    with TestClient(app) as client:
+        assert client.get("/api/dashboard", params={"service": "x" * 65}).status_code == 422
+        assert client.get("/api/dashboard", params={"service": "unknown"}).status_code == 404
+        assert client.get("/api/dashboard", params={"start_date": "tomorrow"}).status_code == 422
 

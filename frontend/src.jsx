@@ -20,6 +20,7 @@ const percent = (value) => value.toFixed(2) + '%';
 const formatCount = (value) => (value == null ? '—' : number.format(value));
 const formatRate = (value) => (value == null ? '—' : percent(value));
 const emptyDates = { start: '', end: '' };
+const requestTimeoutMs = 12_000;
 
 function TrendChart({
   days,
@@ -164,7 +165,7 @@ function RegressionNotice({ regression, onInspect }) {
 
 function DateFilter({ firstDay, lastDay, onApply }) {
   // Keep edits local until Apply so adjusting both dates sends one request.
-  const [dates, setDates] = useState(emptyDates);
+  const [dates, setDates] = useState({ start: firstDay, end: lastDay });
   const invalidRange = Boolean(
     dates.start && dates.end && dates.start > dates.end,
   );
@@ -173,15 +174,23 @@ function DateFilter({ firstDay, lastDay, onApply }) {
     <form
       className="date-filter"
       aria-label="Date range"
+      aria-describedby="date-filter-help"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!invalidRange) onApply(dates);
+        const values = new FormData(event.currentTarget);
+        const start = values.get('start') || firstDay;
+        const end = values.get('end') || lastDay;
+        if (start <= end) {
+          setDates({ start, end });
+          onApply({ start, end });
+        }
       }}
     >
       <label>
         Start date{' '}
         <input
           type="date"
+          name="start"
           min={firstDay}
           max={lastDay}
           value={dates.start}
@@ -194,6 +203,7 @@ function DateFilter({ firstDay, lastDay, onApply }) {
         End date{' '}
         <input
           type="date"
+          name="end"
           min={firstDay}
           max={lastDay}
           value={dates.end}
@@ -206,7 +216,7 @@ function DateFilter({ firstDay, lastDay, onApply }) {
       <button
         type="button"
         onClick={() => {
-          setDates(emptyDates);
+          setDates({ start: firstDay, end: lastDay });
           onApply(emptyDates);
         }}
       >
@@ -216,6 +226,15 @@ function DateFilter({ firstDay, lastDay, onApply }) {
         <p role="alert">End date must be on or after start date.</p>
       )}
     </form>
+  );
+}
+
+function LoadError({ message, onRetry }) {
+  return (
+    <div className="load-error">
+      <p role="alert">{message}</p>
+      <button type="button" onClick={onRetry}>Retry</button>
+    </div>
   );
 }
 
@@ -288,12 +307,19 @@ function ServiceTable({ rows, summaryPeriod, totalErrors, onSelect }) {
 function App() {
   const [service, setService] = useState('all');
   const [data, setData] = useState(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState(null);
   const [range, setRange] = useState(emptyDates);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => setAttempt((count) => count + 1);
   useEffect(() => {
     const controller = new AbortController();
-    setError(false);
+    const timer = setTimeout(() => {
+      setError('The dashboard took too long to respond.');
+      setLoading(false);
+      controller.abort();
+    }, requestTimeoutMs);
+    setError(null);
     setLoading(true);
     const params = new URLSearchParams({ service });
     if (range.start) params.set('start_date', range.start);
@@ -303,22 +329,29 @@ function App() {
         if (!response.ok) throw new Error('Dashboard request failed');
         return response.json();
       })
-      .then(setData)
-      .catch((error) => {
-        if (error.name !== 'AbortError') setError(true);
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError('Could not load dashboard data.');
       })
       .finally(() => {
+        clearTimeout(timer);
         if (!controller.signal.aborted) setLoading(false);
       });
     // Discard an older response if the user changes filters mid-request.
-    return () => controller.abort();
-  }, [service, range]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [service, range, attempt]);
   if (!data)
     return (
-      <main role="status">
+      <main>
+        <h1>Service health triage</h1>
         {error
-          ? 'Could not load dashboard data. Reload the page to retry.'
-          : 'Loading service telemetry…'}
+          ? <LoadError message={error} onRetry={retry} />
+          : <p role="status">Loading service telemetry…</p>}
       </main>
     );
   const summary = data.summary;
@@ -337,8 +370,7 @@ function App() {
     <main>
       <header>
         <div>
-          <div className="eyebrow">OPERATIONS / SERVICE HEALTH</div>
-          <h1>Service overview</h1>
+          <h1>Service health triage</h1>
           <p>
             Data available {data.available_start} through {data.available_end}
           </p>
@@ -358,10 +390,13 @@ function App() {
         lastDay={data.available_end}
         onApply={(dates) => setRange({ ...dates })}
       />
+      <p id="date-filter-help" className="filter-help">
+        {range.start || range.end
+          ? 'The summary and charts use the applied date range.'
+          : 'Showing the full trend and latest-day totals. Apply dates to summarize a range.'}
+      </p>
       {error ? (
-        <p role="alert">
-          Could not load these results. Try applying the filters again.
-        </p>
+        <LoadError message={error} onRetry={retry} />
       ) : loading ? (
         <p role="status">Loading results…</p>
       ) : (
