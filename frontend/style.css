@@ -357,3 +357,16 @@ footer span {
     margin-left: 0;
   }
 }
+
+.card-inspect {
+  display: block;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #65d9c1;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -85,3 +85,15 @@ def test_http_rejects_invalid_filters():
         assert client.get("/api/dashboard", params={"service": "unknown"}).status_code == 404
         assert client.get("/api/dashboard", params={"start_date": "tomorrow"}).status_code == 422
 
+
+
+def test_cards_rank_independently_and_respect_service_and_date():
+    cards = dashboard()["comparisons"]
+    assert cards["errors"]["service"] == cards["latency"]["service"] == "search"
+    assert round(cards["errors"]["delta"]) == 3513
+    assert round(cards["latency"]["delta"]) == 47
+    missing_latency = dashboard("auth-api", end_date=date(2026, 10, 15))["comparisons"]
+    assert missing_latency["errors"]["service"] == "auth-api"
+    assert missing_latency["latency"] is None
+    early = dashboard(end_date=date(2026, 10, 7))["comparisons"]
+    assert early["errors"] is None and early["latency"] is None

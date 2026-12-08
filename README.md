@@ -14,12 +14,16 @@ Open [localhost:8000](http://localhost:8000). The Compose service binds to local
 
 ## Use the dashboard
 
-- The first view shows October 30 totals and the full 30-day error-rate trend. The date inputs start at the first and last available days.
+- The first view shows two service changes on October 30, the latest-day error rate, and the full 30-day error-rate trend. The date inputs start at the first and last available days.
 - Choose a service in the dropdown or table to see its error rate, daily p95 latency, and request volume over the same dates.
-- **Apply dates** uses the selected dates inclusively for the cards, charts, and table. **Reset dates** restores the full trend and latest-day summary.
+- **Apply dates** uses the selected dates inclusively for the error rate, charts, and table. The comparison cards use the end date. **Reset dates** restores the full trend and latest-day summary.
 - An amber chart marker and coverage note identify a partial fleet report. A missing service-day or latency reading leaves a gap on the relevant chart.
 
 Requests and errors are summed over the displayed summary period. Error rate is total errors divided by total requests. The table sorts by error count and shows each service's share of errors in the current selection.
+
+## Read the comparison cards
+
+**Errors vs expected** estimates the number of errors above or below what each service would have produced at the prior seven-day error rate, given its actual traffic on the reporting day. **p95 vs baseline** compares daily p95 with the mean of the previous seven daily p95 readings. Each card independently shows the service with the largest signed change. Negative values indicate improvement. Select **Inspect** to open that service. A missing baseline shows a dash, and missing latency does not suppress a valid error comparison.
 
 ## How the regression finding works
 

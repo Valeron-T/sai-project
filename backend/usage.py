@@ -43,10 +43,12 @@ FIRST_DAY = min(min(days) for days in ROWS_BY_SERVICE_DAY.values())
 LAST_DAY = max(max(days) for days in ROWS_BY_SERVICE_DAY.values())
 
 
-def find_regression(service_days, day):
+def compare_services(service_days, day):
     # The baseline follows the reporting day, even if it starts before the chart window.
     baseline_days = [day - timedelta(days=offset) for offset in range(BASELINE_DAYS, 0, -1)]
     alerts = []
+    error_changes = []
+    latency_changes = []
     for service, by_date in service_days.items():
         daily = [by_date.get(d, []) for d in [*baseline_days, day]]
         # Daily p95 values cannot be combined into a percentile across multiple rows.
@@ -54,12 +56,26 @@ def find_regression(service_days, day):
             continue
         baseline = [rows[0] for rows in daily[:-1]]
         today = daily[-1][0]
-        if any(row["p95_ms"] is None or row["requests"] <= 0 for row in [*baseline, today]):
+        if any(row["requests"] <= 0 for row in [*baseline, today]):
             continue
 
         baseline_requests = mean(row["requests"] for row in baseline)
         baseline_rate = sum(row["errors"] for row in baseline) / sum(row["requests"] for row in baseline)
+        excess_errors = today["errors"] - today["requests"] * baseline_rate
+        error_changes.append({"service": service, "delta": excess_errors})
+
+        # Missing latency still leaves a valid error comparison.
+        if any(row["p95_ms"] is None for row in [*baseline, today]):
+            continue
         baseline_p95 = mean(row["p95_ms"] for row in baseline)
+        if baseline_p95 <= 0:
+            continue
+        latency_changes.append({
+            "service": service,
+            "delta": 100 * (today["p95_ms"] / baseline_p95 - 1),
+            "current_ms": today["p95_ms"],
+            "baseline_ms": baseline_p95,
+        })
         error_rate = today["errors"] / today["requests"]
         if (
             error_rate - baseline_rate < MIN_ERROR_RATE_INCREASE
@@ -79,9 +95,18 @@ def find_regression(service_days, day):
             "baseline_p95_ms": baseline_p95,
             "requests": today["requests"],
             "baseline_daily_requests": baseline_requests,
-            "excess_errors": round(today["errors"] - today["requests"] * baseline_rate),
+            "excess_errors": round(excess_errors),
         })
-    return max(alerts, key=lambda alert: alert["excess_errors"], default=None)
+    return {
+        "regression": max(alerts, key=lambda alert: alert["excess_errors"], default=None),
+        "comparisons": {
+            "date": day,
+            "baseline_start": baseline_days[0],
+            "baseline_end": baseline_days[-1],
+            "errors": max(error_changes, key=lambda item: item["delta"], default=None),
+            "latency": max(latency_changes, key=lambda item: item["delta"], default=None),
+        },
+    }
 
 
 def metrics(rows):
@@ -170,5 +195,5 @@ def dashboard_data(selected, start, end, filtered):
         "trend": trend,
         "breakdown": breakdown,
         "data_issues": notes,
-        "regression": find_regression(service_days, end),
+        **compare_services(service_days, end),
     }

@@ -361,10 +361,24 @@ function App() {
       : `from ${data.summary_start} through ${data.summary_end}`;
   const leadingService = data.breakdown[0];
   const totalErrors = summary.errors;
+  const { errors, latency, date: reportingDay } = data.comparisons;
+  const signed = (value) => Math.round(value).toLocaleString('en-US', { signDisplay: 'exceptZero' });
   const metricCards = [
-    ['Requests', formatCount(summary.requests), 'Across reported services'],
-    ['Errors', formatCount(summary.errors), 'Across reported services'],
-    ['Error rate', formatRate(summary.error_rate), 'Errors ÷ requests'],
+    [
+      'Errors vs expected',
+      errors ? signed(errors.delta) : '—',
+      errors ? `${errors.service} · at observed traffic` : 'Needs seven prior reporting days',
+      errors?.service,
+    ],
+    [
+      'p95 vs baseline',
+      latency ? `${signed(latency.delta)}%` : '—',
+      latency
+        ? `${latency.service} · ${formatCount(latency.current_ms)} ms vs ${formatCount(latency.baseline_ms)} ms`
+        : 'Needs seven prior days and a current p95',
+      latency?.service,
+    ],
+    ['Error rate', formatRate(summary.error_rate), `Errors ÷ requests · ${summaryPeriod}`],
   ];
   return (
     <main>
@@ -392,8 +406,8 @@ function App() {
       />
       <p id="date-filter-help" className="filter-help">
         {range.start || range.end
-          ? 'The summary and charts use the applied date range.'
-          : 'Showing the full trend and latest-day totals. Apply dates to summarize a range.'}
+          ? 'Charts, table, and error rate use the applied range. Comparisons use its end date.'
+          : 'Showing the full trend. Apply dates to change the reporting window.'}
       </p>
       {error ? (
         <LoadError message={error} onRetry={retry} />
@@ -411,13 +425,21 @@ function App() {
               }
             />
           )}
-          <p className="summary-period">Summary {summaryPeriod}</p>
+          <p className="summary-period">
+            {data.selected === 'all' ? 'Largest service changes' : 'Service changes'} on {reportingDay}
+            {' '}vs the previous seven days
+          </p>
           <section className="cards">
-            {metricCards.map(([label, value, caption]) => (
+            {metricCards.map(([label, value, caption, targetService]) => (
               <article className="card" key={label}>
                 <div className="muted">{label}</div>
                 <strong>{value}</strong>
                 <small>{caption}</small>
+                {targetService && data.selected === 'all' && (
+                  <button type="button" className="card-inspect" onClick={() => setService(targetService)}>
+                    Inspect {targetService}
+                  </button>
+                )}
               </article>
             ))}
           </section>
