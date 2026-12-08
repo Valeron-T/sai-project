@@ -97,12 +97,18 @@ def compare_services(service_days, day):
             "baseline_daily_requests": baseline_requests,
             "excess_errors": round(excess_errors),
         })
+    alerts.sort(key=lambda alert: alert["excess_errors"], reverse=True)
     return {
-        "regression": max(alerts, key=lambda alert: alert["excess_errors"], default=None),
+        "regression": alerts[0] if alerts else None,
         "comparisons": {
             "date": day,
             "baseline_start": baseline_days[0],
             "baseline_end": baseline_days[-1],
+            "reliability": {
+                "affected": [alert["service"] for alert in alerts],
+                "assessed": len(latency_changes),
+                "total": len(service_days),
+            },
             "errors": max(error_changes, key=lambda item: item["delta"], default=None),
             "latency": max(latency_changes, key=lambda item: item["delta"], default=None),
         },

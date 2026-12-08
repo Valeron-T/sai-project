@@ -97,3 +97,16 @@ def test_cards_rank_independently_and_respect_service_and_date():
     assert missing_latency["latency"] is None
     early = dashboard(end_date=date(2026, 10, 7))["comparisons"]
     assert early["errors"] is None and early["latency"] is None
+
+
+def test_reliability_count_distinguishes_healthy_and_missing_baselines():
+    def reliability(service="all", end=None):
+        return dashboard(service, end_date=end)["comparisons"]["reliability"]
+
+    assert reliability() == {"affected": ["search"], "assessed": 8, "total": 8}
+    assert reliability("ledger") == {"affected": [], "assessed": 1, "total": 1}
+    assert reliability("auth-api", date(2026, 10, 15)) == {
+        "affected": [], "assessed": 0, "total": 1,
+    }
+    partial = reliability(end=date(2026, 10, 19))
+    assert 0 < partial["assessed"] < partial["total"]

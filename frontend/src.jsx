@@ -361,14 +361,14 @@ function App() {
       : `from ${data.summary_start} through ${data.summary_end}`;
   const leadingService = data.breakdown[0];
   const totalErrors = summary.errors;
-  const { errors, latency, date: reportingDay } = data.comparisons;
+  const { errors, latency, reliability, date: reportingDay } = data.comparisons;
   const signed = (value) => Math.round(value).toLocaleString('en-US', { signDisplay: 'exceptZero' });
   const metricCards = [
     [
       'Errors vs expected',
       errors ? signed(errors.delta) : '—',
       errors ? `${errors.service} · at observed traffic` : 'Needs seven prior reporting days',
-      errors?.service,
+      errors ? [errors.service] : [],
     ],
     [
       'p95 vs baseline',
@@ -376,9 +376,16 @@ function App() {
       latency
         ? `${latency.service} · ${formatCount(latency.current_ms)} ms vs ${formatCount(latency.baseline_ms)} ms`
         : 'Needs seven prior days and a current p95',
-      latency?.service,
+      latency ? [latency.service] : [],
     ],
-    ['Error rate', formatRate(summary.error_rate), `Errors ÷ requests · ${summaryPeriod}`],
+    [
+      'Services with worsening reliability',
+      reliability.assessed ? `${reliability.affected.length} of ${reliability.assessed}` : '—',
+      reliability.assessed < reliability.total
+        ? `Baseline available for ${reliability.assessed} of ${reliability.total}`
+        : 'Both error rate and p95 meet the regression thresholds',
+      reliability.affected,
+    ],
   ];
   return (
     <main>
@@ -406,7 +413,7 @@ function App() {
       />
       <p id="date-filter-help" className="filter-help">
         {range.start || range.end
-          ? 'Charts, table, and error rate use the applied range. Comparisons use its end date.'
+          ? 'Charts and table use the applied range. Comparisons use its end date.'
           : 'Showing the full trend. Apply dates to change the reporting window.'}
       </p>
       {error ? (
@@ -430,16 +437,16 @@ function App() {
             {' '}vs the previous seven days
           </p>
           <section className="cards">
-            {metricCards.map(([label, value, caption, targetService]) => (
+            {metricCards.map(([label, value, caption, targetServices]) => (
               <article className="card" key={label}>
                 <div className="muted">{label}</div>
                 <strong>{value}</strong>
                 <small>{caption}</small>
-                {targetService && data.selected === 'all' && (
-                  <button type="button" className="card-inspect" onClick={() => setService(targetService)}>
+                {data.selected === 'all' && targetServices.map((targetService) => (
+                  <button key={targetService} type="button" className="card-inspect" onClick={() => setService(targetService)}>
                     Inspect {targetService}
                   </button>
-                )}
+                ))}
               </article>
             ))}
           </section>
