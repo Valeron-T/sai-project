@@ -1,45 +1,69 @@
-# Service Operations Dashboard
+# Service health triage
 
-A compact operations dashboard for the provided 30-day service usage sample. It highlights the service contributing the most errors, shows daily error-rate trends, and lets the reader filter by service.
+An operations dashboard for answering **which service should I investigate first, and why?** It uses the supplied October 1–30, 2026 usage sample for eight services. [Live demo](https://sai.valeron.me/)
 
-## Run
+## Run locally
+
+With Docker and Docker Compose installed, run this from the repository root:
 
 ```sh
 docker compose up --build
 ```
 
-Open [http://localhost:8000](http://localhost:8000). The API is available at `/api/dashboard` and accepts `?service=search`.
+Open [localhost:8000](http://localhost:8000). The Compose service binds to localhost. The image builds React with Vite and serves it from FastAPI alongside the API. The JSON file ships with the image, so running it requires no database or credentials.
 
-The default view shows latest-day totals and the full trend. Apply a start date, an end date, or both to use an inclusive reporting window for the cards, chart, and service table. A blank boundary uses the first or last available date. Reset dates restores the default view. The equivalent API parameters are `start_date` and `end_date` in `YYYY-MM-DD` format.
+## Use the dashboard
 
-## Metric choices
+- The first view shows October 30 totals and the full 30-day error-rate trend. The date inputs start at the first and last available days.
+- Choose a service in the dropdown or table to see its error rate, daily p95 latency, and request volume over the same dates.
+- **Apply dates** uses the selected dates inclusively for the cards, charts, and table. **Reset dates** restores the full trend and latest-day summary.
+- An amber chart marker and coverage note identify a partial fleet report. A missing service-day or latency reading leaves a gap on the relevant chart.
 
-- Requests and errors are summed for the latest reporting day.
-- Error rate is total errors divided by total requests. Rates are request-weighted.
-- The trend shows each day's weighted error rate. Missing service reports remain visible as incomplete coverage. A service with no row has no point rather than a fabricated zero.
-- The service table sorts by latest-day error count and gives each service's share of the latest fleet errors.
+Requests and errors are summed over the displayed summary period. Error rate is total errors divided by total requests. The table sorts by error count and shows each service's share of errors in the current selection.
 
-## Regression finding
+## How the regression finding works
 
-The dashboard compares the selected end date with the seven preceding calendar days, which can start before the selected chart range. It flags a service when its error rate is at least 1.5 times the baseline and up at least 0.5 percentage points, and its p95 is at least 40% above the baseline. The finding requires a single report with requests and p95 for each of the eight days. These thresholds are heuristics for this sample.
+The finding compares the reporting day (the selected end date, or the latest date by default) with the seven preceding calendar days. This baseline can extend before the selected chart range. It requires one report with positive request volume and a p95 reading on each of the eight dates.
 
-The baseline error rate is total errors divided by total requests over the previous seven days. Baseline latency is the arithmetic mean of the seven reported daily p95 values. Estimated excess errors subtract the errors expected at the previous error rate for the same observed volume. If several services qualify, the dashboard shows the one with the most estimated excess errors.
+A service qualifies when its error rate is at least **1.5×** the baseline and up at least **0.5 percentage points**, and its p95 is at least **40%** above the baseline. If several qualify, the dashboard displays the service with the most estimated excess errors. These are triage heuristics for this sample.
 
-Selecting a service shows daily p95 latency and request volume alongside the error-rate trend. Missing latency readings leave gaps. The comparison includes weekdays and weekends, so day-of-week effects can influence the result.
+The baseline error rate is request-weighted across the prior seven days. Baseline latency is the arithmetic mean of the seven reported daily p95 values. The excess-error estimate subtracts the errors expected at the baseline error rate for the reporting day's volume. The baseline includes weekdays and weekends, which can affect the comparison. A true fleet-wide p95 would require compatible latency histograms or request-level data.
 
-## Data cleanup
+**Example.** On October 30, the fleet logged **12,884 errors on 1,693,167 requests (0.76%)**. Search contributed **9,911 errors**. Its error rate reached **3.59%** versus **2.31%** across October 23–29, and its p95 reached **1,389 ms** versus **946 ms** average daily p95. That is about **3,513 excess errors** at the observed volume. Use **View service trends** to see how traffic, latency, and errors moved together.
 
-- An exact duplicate for payments-api on October 12 is counted once.
-- The October 19 `Payments-API` row conflicts with the existing `payments-api` key. Since a separate web-gateway row is absent that day, the dashboard treats the differently-cased row as ambiguous and excludes it. This assumption should be resolved against the source system in production.
-- Null p95 values are omitted from latency aggregation. The current dashboard focuses on errors and does not present latency.
-- The negative search cost is preserved in source data. Cost is not used in dashboard calculations.
+## Data handling
 
-## Checks
+| Source issue | Treatment |
+| --- | --- |
+| Exact duplicate for `payments-api` on October 12 | Counted once. |
+| Conflicting `Payments-API` record on October 19 | The canonical payments row is retained. The ambiguous record is excluded, and the missing `web-gateway` report is visible in coverage. |
+| Two null p95 values | Requests and errors are retained. Those latency readings remain missing in the service trend. |
+| Out-of-order source records | The API emits trend days in calendar order. |
+| Negative `search` cost on October 9 | The source value is preserved. Spend is outside the dashboard's scope. |
+| Sample ends October 30 | The UI bounds the date filter to the supplied 30 days. |
 
-Run the data tests with `pytest`.
+After cleanup, **239 of 240 expected service-days** are available.
 
-For October 30, the all-service totals are 1,693,167 requests and 12,884 errors, for a 0.76% error rate. Search contributed 9,911 errors that day. Its error rate rose from 0.84% in Oct 17–23 to 2.70% in Oct 24–30, while requests fell 2.6% between those periods.
+## API and checks
 
-## One thing to improve
+- `GET /api/dashboard` returns the default view. Optional parameters are `service`, `start_date`, and `end_date`. Use ISO dates (`YYYY-MM-DD`). An omitted date boundary uses the corresponding sample boundary. Unknown services return 404. Invalid dates and ranges return 422.
+- `GET /healthz` reports readiness after the app loads the bundled data. Docker checks this route over loopback.
+- [OpenAPI docs](http://localhost:8000/docs) describe the API when running locally.
 
-I would replace service-name matching with stable service identifiers from the source system, then add an explicit freshness and completeness status to every service-day observation.
+```sh
+python -m pip install -r requirements.txt pytest httpx
+python -m pytest -q
+```
+
+The app runs as a non-root container user, and only the files needed to build the app enter the Docker build context. The dashboard sends a content security policy, frame protection, MIME-sniffing protection, and a referrer policy. The UI times out stalled requests after 12 seconds and offers a retry. The hosted demo uses HTTPS through a reverse proxy.
+
+## Code layout
+
+- `backend/main.py` defines the API routes, health check, and static frontend mount.
+- `backend/usage.py` cleans and indexes the source data and computes the metrics and regression finding.
+- `frontend/` contains the React dashboard and Vite build.
+- `tests/` covers ingestion, missing data, filtering, the regression baseline, and HTTP safeguards.
+
+## One thing I would change
+
+Use stable service IDs from the source system so a spelling or casing collision can be resolved without setting a report aside.
