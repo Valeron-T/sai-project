@@ -1,3 +1,8 @@
+from datetime import date
+
+import pytest
+from fastapi import HTTPException
+
 from backend.main import dashboard
 
 
@@ -17,4 +22,26 @@ def test_missing_day_is_not_filled_with_zero():
     fleet_day = next(row for row in dashboard()["trend"] if row["date"] == "2026-10-19")
     assert (fleet_day["reported"], fleet_day["expected"]) == (7, 8)
     assert fleet_day["missing_services"] == ["web-gateway"]
+
+
+def test_search_date_range_uses_inclusive_bounds_and_weighted_rate():
+    result = dashboard("search", date(2026, 10, 17), date(2026, 10, 23))
+    assert len(result["trend"]) == 7
+    assert result["trend"][0]["date"] == "2026-10-17"
+    assert result["trend"][-1]["date"] == "2026-10-23"
+    assert result["summary"]["requests"] == 1_605_568
+    assert result["summary"]["errors"] == 13_495
+    assert result["summary"]["error_rate"] == pytest.approx(100 * 13_495 / 1_605_568)
+    assert result["breakdown"][0]["requests"] == result["summary"]["requests"]
+
+
+def test_date_range_keeps_missing_day_and_rejects_reversed_dates():
+    day = date(2026, 10, 19)
+    result = dashboard("web-gateway", day, day)
+    assert result["summary"]["requests"] is None
+    assert result["trend"][0]["missing_services"] == ["web-gateway"]
+
+    with pytest.raises(HTTPException) as exc:
+        dashboard(start_date=day, end_date=date(2026, 10, 18))
+    assert exc.value.status_code == 422
 

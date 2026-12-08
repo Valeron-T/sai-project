@@ -10,6 +10,8 @@ docker compose up --build
 
 Open [http://localhost:8000](http://localhost:8000). The API is available at `/api/dashboard` and accepts `?service=search`.
 
+The default view shows latest-day totals and the full trend. Apply a start date, an end date, or both to use an inclusive reporting window for the cards, chart, and service table. A blank boundary uses the first or last available date. Reset dates restores the default view. The equivalent API parameters are `start_date` and `end_date` in `YYYY-MM-DD` format.
+
 ## Metric choices
 
 - Requests and errors are summed for the latest reporting day.
