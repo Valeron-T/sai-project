@@ -3,6 +3,67 @@ import { createRoot } from 'react-dom/client';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import './style.css';
 
+const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const percent = value => value.toFixed(2) + '%';
+
+function TrendChart({ days, field, title, caption, format, formatAxis = format, showCoverage = false }) {
+  return <section className="panel">
+    <div className="panel-title">
+      <div><h2>{title}</h2><p>{caption}</p></div>
+    </div>
+    <div className="chart">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={days} margin={{ left: 0, right: 10, top: 12, bottom: 0 }}>
+          <defs>
+            <linearGradient id={`shade-${field}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#35d3b4" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="#35d3b4" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid stroke="#263344" vertical={false} />
+          <XAxis dataKey="date" tickFormatter={value => value.slice(5)}
+            stroke="#8492a5" tickLine={false} axisLine={false} />
+          <YAxis stroke="#8492a5" width={68} tickFormatter={formatAxis}
+            tickLine={false} axisLine={false} />
+          <Tooltip contentStyle={{ background: '#111c2b', border: '1px solid #304158', borderRadius: 8 }}
+            formatter={value => [format(value), title]} />
+          <Area dataKey={field} stroke="#35d3b4" strokeWidth={2.5}
+            fill={`url(#shade-${field})`} connectNulls={false} isAnimationActive={false}
+            dot={({ cx, cy, payload }) => {
+              const partial = payload.reported < payload.expected;
+              if (payload[field] == null || (days.length > 1 && !partial)) return null;
+              return <circle cx={cx} cy={cy} r={4} fill="#111c2b"
+                stroke={partial ? '#f0a94b' : '#35d3b4'} strokeWidth={2} />;
+            }} />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+    {showCoverage && days.filter(day => day.reported < day.expected).map(day =>
+      <p className="coverage" key={day.date}>
+        {day.date} · {day.reported} of {day.expected} services reported.
+        {' '}Missing: {day.missing_services.join(', ')}.
+      </p>
+    )}
+  </section>;
+}
+
+function RegressionNotice({ regression, onInspect }) {
+  return <section className="insight regression">
+    <div>
+      <h2>Investigate {regression.service}</h2>
+      <p>{regression.date} compared with the prior seven days ({regression.baseline_start} through {regression.baseline_end})</p>
+      <dl>
+        <div><dt>Error rate</dt><dd>{percent(regression.error_rate)} <span>vs {percent(regression.baseline_error_rate)}</span></dd></div>
+        <div><dt>p95 latency</dt><dd>{number.format(regression.p95_ms)} ms <span>vs {number.format(regression.baseline_p95_ms)} ms daily avg</span></dd></div>
+        <div><dt>Requests</dt><dd>{number.format(regression.requests)} <span>vs {number.format(regression.baseline_daily_requests)}/day</span></dd></div>
+      </dl>
+      <p>About {number.format(regression.excess_errors)} more errors than expected at the prior error rate for the same request volume.</p>
+    </div>
+    {onInspect && <button type="button" onClick={onInspect}>View service trends</button>}
+  </section>;
+}
+
 function App() {
   const [service, setService] = useState('all');
   const [data, setData] = useState(null);
@@ -59,15 +120,21 @@ function App() {
     </form>
     {error ? <p role="alert">Could not load these results. Try applying the filters again.</p>
       : loading ? <p role="status">Loading results…</p> : <>
+    {data.regression && <RegressionNotice regression={data.regression}
+      onInspect={data.selected === 'all' ? () => setService(data.regression.service) : null} />}
     <p className="summary-period">Summary {summaryPeriod}</p>
     <section className="cards">{metricCards.map(([label, value, caption]) => <article className="card" key={label}><div className="muted">{label}</div><strong>{value}</strong><small>{caption}</small></article>)}</section>
-    {data.selected === 'all' && leadingService?.errors > 0 && <section className="insight"><div className="signal">!</div><div><b>{leadingService.service} had the most errors</b><p>{leadingService.errors.toLocaleString()} of {summary.errors?.toLocaleString() ?? '—'} errors ({(leadingService.errors / totalErrors * 100).toFixed(1)}%) {summaryPeriod}.</p></div><button onClick={() => setService(leadingService.service)}>Inspect {leadingService.service} <span>↗</span></button></section>}
-    <section className="panel"><div className="panel-title"><div><h2>Error rate</h2><p>Daily errors as a share of requests</p></div><span className="legend"><i></i>{service === 'all' ? 'All services' : service}</span></div><div className="chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data.trend} margin={{left: 0, right: 10, top: 12, bottom: 0}}><defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#35d3b4" stopOpacity={0.22}/><stop offset="100%" stopColor="#35d3b4" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#263344" vertical={false}/><XAxis dataKey="date" tickFormatter={v => v.slice(8)} stroke="#708197" tickLine={false} axisLine={false}/><YAxis stroke="#708197" tickLine={false} axisLine={false} tickFormatter={v => v.toFixed(1)+'%'} width={52}/><Tooltip contentStyle={{background:'#111c2b',border:'1px solid #304158',borderRadius:8}} formatter={(v, n) => [v == null ? 'No data' : `${v.toFixed(2)}%`, 'Error rate']} labelFormatter={(label, payload) => payload?.[0]?.payload?.reported < payload?.[0]?.payload?.expected ? `${label} · incomplete coverage` : label}/><Area dataKey="error_rate" type="monotone" stroke="#35d3b4" strokeWidth={2.5} fill="url(#shade)" connectNulls={false} dot={p => p.payload.error_rate != null && (data.trend.length === 1 || p.payload.reported < p.payload.expected) ? <circle cx={p.cx} cy={p.cy} r="4" fill="#111c2b" stroke={p.payload.reported < p.payload.expected ? "#f0a94b" : "#35d3b4"} strokeWidth="2"/> : null} activeDot={{r:5}}/></AreaChart></ResponsiveContainer></div>{data.trend.filter(day => day.reported < day.expected).map(day =>
-      <p className="coverage" key={day.date}>
-        {day.date} · {day.reported} of {day.expected} services reported.
-        {' '}Missing: {day.missing_services.join(', ')}.
-      </p>
-    )}</section>
+    {!data.regression && data.selected === 'all' && leadingService?.errors > 0 && <section className="insight"><div className="signal">!</div><div><b>{leadingService.service} had the most errors</b><p>{leadingService.errors.toLocaleString()} of {summary.errors?.toLocaleString() ?? '—'} errors ({(leadingService.errors / totalErrors * 100).toFixed(1)}%) {summaryPeriod}.</p></div><button onClick={() => setService(leadingService.service)}>Inspect {leadingService.service} <span>↗</span></button></section>}
+    <TrendChart days={data.trend} field="error_rate" title="Error rate"
+      caption="Daily errors as a share of requests" format={percent} showCoverage />
+    {data.selected !== 'all' && <div className="service-trends">
+      <TrendChart days={data.trend} field="p95_ms" title="Daily p95 latency"
+        caption="95th percentile of request latency as reported for each day"
+        format={value => `${number.format(value)} ms`} />
+      <TrendChart days={data.trend} field="requests" title="Requests"
+        caption="Daily request volume" format={value => number.format(value)}
+        formatAxis={value => compact.format(value)} />
+    </div>}
     <section className="panel table-panel"><div className="panel-title"><div><h2>Service breakdown</h2><p>Sorted by errors {summaryPeriod}</p></div><span className="table-note">{data.breakdown.length} services</span></div><div className="table-wrap"><table><thead><tr><th>Service</th><th>Requests</th><th>Errors</th><th>Error rate</th><th>Share of errors</th></tr></thead><tbody>{data.breakdown.map(row => <tr key={row.service}><td><button type="button" className="service-link" onClick={() => setService(row.service)}><span className="dot"></span>{row.service}</button></td><td>{row.requests?.toLocaleString() ?? '—'}</td><td>{row.errors?.toLocaleString() ?? '—'}</td><td>{row.error_rate == null ? '—' : row.error_rate.toFixed(2) + '%'}</td><td>{row.errors == null || !summary.errors ? '—' : <div className="share"><span><i style={{width: `${row.errors / totalErrors * 100}%`}}></i></span>{(row.errors / totalErrors * 100).toFixed(1)}%</div>}</td></tr>)}</tbody></table></div></section>
     <footer>Source: 30-day service usage sample <span>·</span> Select a service name to filter</footer>
     </>}

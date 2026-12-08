@@ -19,3 +19,15 @@
 .date-filter button:disabled { opacity: 0.5; cursor: default; }
 .date-filter p { flex-basis: 100%; margin: 0; color: #e1b57c; font-size: 12px; }
 .summary-period { font-size: 13px; color: #a6b0bc; margin: 0 0 10px; }
+
+.regression { align-items: flex-start; }
+.regression h2 { margin: 0; font-size: 16px; }
+.regression dl { display: flex; flex-wrap: wrap; gap: 12px 26px; margin: 12px 0; }
+.regression dt { color: #b7bec8; font-size: 11px; margin-bottom: 4px; }
+.regression dd { margin: 0; color: #f4dbc4; font: 500 13px 'IBM Plex Mono', monospace; }
+.regression dd span { color: #b7bec8; font-size: 11px; }
+.service-trends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 700px) {
+  .service-trends { grid-template-columns: 1fr; gap: 0; }
+  .regression button { margin-left: 0; }
+}
