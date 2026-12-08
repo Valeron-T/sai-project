@@ -1,12 +1,284 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
-:root{font-family:'DM Sans',sans-serif;color:#e6edf5;background:#0b111a;font-synthesis:none}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 60% -40%,#1b2b3d 0,#0b111a 55%);min-height:100vh}main{max-width:1200px;margin:0 auto;padding:44px 40px 36px}header{display:flex;justify-content:space-between;align-items:end;margin-bottom:28px}h1{font-size:30px;letter-spacing:-.8px;margin:8px 0 5px;font-weight:600}header p,.panel-title p{color:#8492a5;margin:0;font-size:13px}.eyebrow{font:500 10px 'IBM Plex Mono',monospace;letter-spacing:1.3px;color:#6d829c}label{font-size:12px;color:#96a4b5}select{display:block;margin-top:7px;width:190px;background:#121c29;border:1px solid #2a394b;color:#e6edf5;border-radius:7px;padding:10px 12px;font:500 13px 'DM Sans'}section{margin-bottom:18px}.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.card,.panel,.insight,.alert{background:#111a26;border:1px solid #223043;border-radius:10px}.card{padding:18px 20px;min-height:121px}.muted,small{color:#8593a6}.card strong{display:block;font:600 25px 'IBM Plex Mono',monospace;margin:13px 0 5px;letter-spacing:-.7px}.card small{font-size:11px}.insight{display:flex;align-items:center;gap:14px;padding:15px 18px;border-color:#4b3930;background:linear-gradient(100deg,#271e1d,#151a23)}.signal{width:29px;height:29px;display:grid;place-items:center;border-radius:50%;background:#472c20;color:#ffb56a;font-weight:700}.insight b{font-size:13px}.insight p{font-size:12px;color:#a6b0bc;margin:4px 0 0}.insight button{margin-left:auto;background:#252a30;border:1px solid #42444a;color:#eac6a0;border-radius:6px;padding:9px 12px;font:500 11px 'DM Sans';cursor:pointer}.panel{padding:20px 20px 12px}.panel-title{display:flex;align-items:center;justify-content:space-between}.panel-title h2{font-size:14px;font-weight:600;margin:0 0 4px}.panel-title p{font-size:11px}.legend,.table-note{font-size:11px;color:#9aa9b9;display:flex;align-items:center;gap:8px}.legend i{background:#35d3b4;width:8px;height:8px;border-radius:50%}.chart{height:235px;margin-top:12px}.chart-foot{display:flex;justify-content:space-between;font:10px 'IBM Plex Mono',monospace;color:#68788c}.chart-foot span:nth-child(2){font-family:'DM Sans';font-size:10px}.table-panel{padding-bottom:4px}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px;margin-top:18px}th{text-align:left;color:#728198;font-size:10px;font-weight:500;padding:0 10px 11px}td{padding:11px 10px;border-top:1px solid #202c3a;color:#c5cfda;font-family:'IBM Plex Mono',monospace;font-size:11px}td:first-child{font:500 12px 'DM Sans';color:#e1e8f0;cursor:pointer}tbody tr:hover{background:#172331}.dot{display:inline-block;width:7px;height:7px;background:#40cbb1;border-radius:50%;margin-right:9px}.share{display:flex;align-items:center;gap:9px}.share>span{width:72px;height:4px;background:#263344;border-radius:4px;overflow:hidden}.share i{display:block;height:100%;background:#40cbb1;border-radius:4px}.alert{padding:12px 15px;margin-bottom:16px;border-color:#5b4935;background:#211c17;font-size:12px}.alert b{color:#f4b963;margin-right:12px}.alert span{color:#b9aa93}footer{font-size:10px;color:#68788c;margin:20px 2px}footer span{padding:0 5px}.loading{color:#9aa9b9}@media(max-width:700px){main{padding:26px 16px}header{align-items:start;gap:18px;flex-direction:column}.cards{grid-template-columns:1fr}.card{min-height:105px}.chart{height:205px}.insight{align-items:flex-start;flex-wrap:wrap}.insight button{margin-left:43px}table{min-width:600px}.chart-foot span:nth-child(2){display:none}}
+:root {
+  font-family: 'DM Sans', sans-serif;
+  color: #e6edf5;
+  background: #0b111a;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at 60% -40%, #1b2b3d 0, #0b111a 55%);
+  min-height: 100vh;
+}
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 44px 40px 36px;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  margin-bottom: 28px;
+}
+h1 {
+  font-size: 30px;
+  letter-spacing: -0.8px;
+  margin: 8px 0 5px;
+  font-weight: 600;
+}
+header p,
+.panel-title p {
+  color: #8492a5;
+  margin: 0;
+  font-size: 13px;
+}
+.eyebrow {
+  font:
+    500 10px 'IBM Plex Mono',
+    monospace;
+  letter-spacing: 1.3px;
+  color: #6d829c;
+}
+label {
+  font-size: 12px;
+  color: #96a4b5;
+}
+select {
+  display: block;
+  margin-top: 7px;
+  width: 190px;
+  background: #121c29;
+  border: 1px solid #2a394b;
+  color: #e6edf5;
+  border-radius: 7px;
+  padding: 10px 12px;
+  font: 500 13px 'DM Sans';
+}
+section {
+  margin-bottom: 18px;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.card,
+.panel,
+.insight {
+  background: #111a26;
+  border: 1px solid #223043;
+  border-radius: 10px;
+}
+.card {
+  padding: 18px 20px;
+  min-height: 121px;
+}
+.muted,
+small {
+  color: #8593a6;
+}
+.card strong {
+  display: block;
+  font:
+    600 25px 'IBM Plex Mono',
+    monospace;
+  margin: 13px 0 5px;
+  letter-spacing: -0.7px;
+}
+.card small {
+  font-size: 11px;
+}
+.insight {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 18px;
+  border-color: #4b3930;
+  background: linear-gradient(100deg, #271e1d, #151a23);
+}
+.signal {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #472c20;
+  color: #ffb56a;
+  font-weight: 700;
+}
+.insight b {
+  font-size: 13px;
+}
+.insight p {
+  font-size: 12px;
+  color: #a6b0bc;
+  margin: 4px 0 0;
+}
+.insight button {
+  margin-left: auto;
+  background: #252a30;
+  border: 1px solid #42444a;
+  color: #eac6a0;
+  border-radius: 6px;
+  padding: 9px 12px;
+  font: 500 11px 'DM Sans';
+  cursor: pointer;
+}
+.panel {
+  padding: 20px 20px 12px;
+}
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.panel-title h2 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+.panel-title p {
+  font-size: 11px;
+}
+.table-note {
+  font-size: 11px;
+  color: #9aa9b9;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chart {
+  height: 235px;
+  margin-top: 12px;
+}
+.table-panel {
+  padding-bottom: 4px;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+  margin-top: 18px;
+}
+th {
+  text-align: left;
+  color: #728198;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 0 10px 11px;
+}
+td {
+  padding: 11px 10px;
+  border-top: 1px solid #202c3a;
+  color: #c5cfda;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+}
+td:first-child {
+  font: 500 12px 'DM Sans';
+  color: #e1e8f0;
+  cursor: pointer;
+}
+tbody tr:hover {
+  background: #172331;
+}
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: #40cbb1;
+  border-radius: 50%;
+  margin-right: 9px;
+}
+.share {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.share > span {
+  width: 72px;
+  height: 4px;
+  background: #263344;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.share i {
+  display: block;
+  height: 100%;
+  background: #40cbb1;
+  border-radius: 4px;
+}
+footer {
+  font-size: 10px;
+  color: #68788c;
+  margin: 20px 2px;
+}
+footer span {
+  padding: 0 5px;
+}
+@media (max-width: 700px) {
+  main {
+    padding: 26px 16px;
+  }
+  header {
+    align-items: start;
+    gap: 18px;
+    flex-direction: column;
+  }
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .card {
+    min-height: 105px;
+  }
+  .chart {
+    height: 205px;
+  }
+  .insight {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .insight button {
+    margin-left: 43px;
+  }
+  table {
+    min-width: 600px;
+  }
+}
 
-.coverage { color: #e1b57c; font-size: 12px; margin: 8px 0 0; }
-.service-link { color: inherit; font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.service-link:hover { text-decoration: underline; }
+.coverage {
+  color: #e1b57c;
+  font-size: 12px;
+  margin: 8px 0 0;
+}
+.service-link {
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.service-link:hover {
+  text-decoration: underline;
+}
 
-.date-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 22px; }
-.date-filter input, .date-filter button {
+.date-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.date-filter input,
+.date-filter button {
   background: #121c29;
   color: #e6edf5;
   border: 1px solid #405268;
@@ -14,8 +286,71 @@
   padding: 9px 12px;
   font: inherit;
 }
-.date-filter input { display: block; margin-top: 7px; color-scheme: dark; }
-.date-filter button { font-size: 12px; cursor: pointer; }
-.date-filter button:disabled { opacity: 0.5; cursor: default; }
-.date-filter p { flex-basis: 100%; margin: 0; color: #e1b57c; font-size: 12px; }
-.summary-period { font-size: 13px; color: #a6b0bc; margin: 0 0 10px; }
+.date-filter input {
+  display: block;
+  margin-top: 7px;
+  color-scheme: dark;
+}
+.date-filter button {
+  font-size: 12px;
+  cursor: pointer;
+}
+.date-filter button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.date-filter p {
+  flex-basis: 100%;
+  margin: 0;
+  color: #e1b57c;
+  font-size: 12px;
+}
+.summary-period {
+  font-size: 13px;
+  color: #a6b0bc;
+  margin: 0 0 10px;
+}
+
+.regression {
+  align-items: flex-start;
+}
+.regression h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.regression dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 26px;
+  margin: 12px 0;
+}
+.regression dt {
+  color: #b7bec8;
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.regression dd {
+  margin: 0;
+  color: #f4dbc4;
+  font:
+    500 13px 'IBM Plex Mono',
+    monospace;
+}
+.regression dd span {
+  color: #b7bec8;
+  font-size: 11px;
+}
+.service-trends {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 700px) {
+  .service-trends {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .regression button {
+    margin-left: 0;
+  }
+}
